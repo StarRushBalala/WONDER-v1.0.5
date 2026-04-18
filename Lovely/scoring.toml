@@ -1,0 +1,120 @@
+[manifest]
+version = "1.0.0"
+dump_lua = true
+priority = 9999999
+
+#im so sorry jen i promise i will clean your shoes whenever i can 
+
+[[patches]]
+[patches.pattern]
+target = "functions/state_events.lua"
+pattern = "scoring_hand = final_scoring_hand"
+position = "after"
+payload = '''add_crimbo_cards(scoring_hand)'''
+match_indent = true
+
+# Make other cardareas score (for Crimbo)
+# Add config for making all cards in an area score (for The Faceless)
+[[patches]]
+[patches.pattern]
+target = "functions/state_events.lua"
+pattern = "for _, v in ipairs(SMODS.get_card_areas('playing_cards')) do"
+position = "at"
+payload = "for _, v in ipairs(SMODS.get_card_areas('playing_cards', 'main_scoring')) do"
+match_indent = true
+
+[[patches]]
+[patches.pattern]
+target = "functions/state_events.lua"
+pattern = "SMODS.calculate_main_scoring({cardarea = v, full_hand = G.play.cards, scoring_hand = scoring_hand, scoring_name = text, poker_hands = poker_hands}, v == G.play and scoring_hand or nil)"
+position = "at"
+payload = "SMODS.calculate_main_scoring({cardarea = v.cardarea or v, full_hand = G.play.cards, scoring_hand = scoring_hand, scoring_name = text, poker_hands = poker_hands, all_scoring = v.all_scoring}, is_scoring_area(v.cardarea or v) and scoring_hand or nil)"
+match_indent = true
+
+# Don't highlight scoring cards in other areas (via Crimbo)
+[[patches]]
+[patches.pattern]
+target = "functions/state_events.lua"
+pattern = "highlight_card(scoring_hand[i],(i-0.999)/5,'up')"
+position = "at"
+payload = '''if scoring_hand[i].area == G.play then
+  highlight_card(scoring_hand[i],(i-0.999)/5,'up')
+end'''
+match_indent = true
+
+# Recalculate played cards (for The Faceless)
+# [[patches]]
+# [patches.pattern]
+# target = '''=[SMODS _ "src/utils.lua"]'''
+# pattern = "-- TARGET: add your own CardAreas for playing card evaluation"
+# position = "after"
+# payload = "if next(SMODS.find_card('j_dydb_illusion')) and _context == 'main_scoring' then t[#t+1] = {all_scoring = true, cardarea = G.hand} end"
+# match_indent = true
+
+# Force cards to score (for The Faceless)
+[[patches]]
+[patches.pattern]
+target = '''=[SMODS _ "src/utils.lua"]'''
+pattern = "local in_scoring = scoring_hand and SMODS.in_scoring(card, context.scoring_hand)"
+position = "at"
+payload = "local in_scoring = context.all_scoring or scoring_hand and SMODS.in_scoring(card, context.scoring_hand)"
+match_indent = true
+
+
+
+
+# Wallet - scored cards act as in hand
+[[patches]]
+[patches.pattern]
+target = '=[SMODS _ "src/utils.lua"]'
+match_indent = true
+position = 'after'
+pattern = '''
+card.lucky_trigger = nil
+'''
+payload = '''
+local wallets = SMODS.find_card('j_dydb_illusion')
+if next(wallets) and context.cardarea == G.play then
+    context.cardarea = G.hand
+    card.wallet = wallets[1]
+    SMODS.score_card(card, context)
+    context.cardarea = G.play
+end
+'''
+
+# Wallet - scored cards trigger end of round in hand effects
+[[patches]]
+[patches.pattern]
+target = 'functions/state_events.lua'
+match_indent = true
+position = 'after'
+pattern = '''
+hand_chips = mod_chips(nu_chip or hand_chips)
+'''
+payload = '''
+local wallets = SMODS.find_card('j_dydb_illusion')
+if next(wallets) then
+    not_wallet_end_of_round({cardarea = G.hand, end_of_round = true, beat_boss = G.GAME.blind.boss }, G.play.cards, wallets[1])
+end
+'''
+
+# Wallet/Raised Fist compat
+[[patches]]
+[patches.pattern]
+target = 'card.lua'
+match_indent = true
+position = 'before'
+pattern = '''
+if raised_card == context.other_card then 
+'''
+payload = '''
+if next(SMODS.find_card('j_dydb_illusion')) then
+    for i=1, #G.play.cards do
+        if temp_ID >= G.play.cards[i].base.id and not SMODS.has_no_rank(G.play.cards[i]) then 
+            temp_Mult = G.play.cards[i].base.nominal
+            temp_ID = G.play.cards[i].base.id
+            raised_card = G.play.cards[i]
+        end
+    end
+end
+'''

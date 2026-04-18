@@ -1,0 +1,14 @@
+[manifest]
+version = "1.0.0"
+dump_lua = true
+priority = -1
+
+[[patches]]
+[patches.pattern]
+target = "functions/button_callbacks.lua"
+pattern = '''G.FUNCS.your_collection = function(e)'''
+position = "after"
+payload = '''
+if Dumb_yet_Dumber.update_member_count then Dumb_yet_Dumber.update_member_count() end
+'''
+match_indent = true
